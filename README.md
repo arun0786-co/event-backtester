@@ -1,7 +1,7 @@
 # Event-driven backtester
 
 A backtesting engine that steps through history one bar at a time, with explicit rules
-for when orders fill and what they cost, and a check that proves a strategy cannot see
+for when orders fill and what they cost, and a check that catches a strategy that sees
 the future.
 
 Results: [results/report.md](results/report.md)

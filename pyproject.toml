@@ -1,7 +1,7 @@
 [project]
 name = "ebt"
 version = "0.1.0"
-description = "event-driven backtester: one bar at a time, explicit execution and costs, and a test that proves a strategy cannot see the future"
+description = "event-driven backtester: one bar at a time, explicit execution and costs, and a check that catches strategies that see the future"
 requires-python = ">=3.11"
 dependencies = ["numpy", "pandas", "matplotlib"]
 
