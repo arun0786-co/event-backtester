@@ -1,0 +1,132 @@
+# Event-driven backtester
+
+A backtesting engine that steps through history one bar at a time, with explicit rules
+for when orders fill and what they cost, and a check that proves a strategy cannot see
+the future.
+
+Results: [results/report.md](results/report.md)
+
+## Why
+
+My two earlier backtests ([ma-crossover-backtest](https://github.com/arun0786-co/ma-crossover-backtest),
+[pairs-trading](https://github.com/arun0786-co/pairs-trading)) are vectorised: the whole
+history is one array and the strategy is a formula over it. That is fast and easy to get
+wrong. Nothing stops a formula from using tomorrow's price, fills are assumed, not
+simulated, and each new strategy re-implements costs. This engine fixes those three things
+once, for any strategy.
+
+## What it does
+
+```python
+from ebt.data import Bars
+from ebt.engine import Engine, Costs, Order, Strategy
+
+class Cross(Strategy):
+    def on_bar(self, history, portfolio):
+        c = history.close("NIFTY", 200)          # the last 200 closes, up to today
+        if len(c) < 200:
+            return []
+        want = 1.0 if c[-50:].mean() > c.mean() else 0.0
+        return [Order("NIFTY", target_weight=want)]
+
+bars = Bars.from_csv("data/bars.csv", symbols=["NIFTY"])
+result = Engine(bars, Cross(), fill="next_open", costs=Costs(commission_bps=10, slippage_bps=5)).run()
+```
+
+- **A strategy only gets `History`.** It returns copies of the bars up to the current
+  one. There is no method that reaches a later date.
+- **Execution is a setting.** `fill="close"` trades at the price used for the decision
+  (what vectorised backtests assume), `"next_open"` (default) and `"next_close"` trade on
+  the following bar.
+- **Orders.** Market and limit orders, in shares or as a target weight of equity. Limit
+  orders fill only if the next bar's range reaches the limit, and a gap through the limit
+  fills at the better open.
+- **Costs.** Commission in basis points with a minimum per fill, slippage, interest on
+  cash, a borrow fee on shorts. Whole shares by default.
+- **Output.** Equity, cash and positions for every day, every fill, every order as
+  placed, round trips matched first in first out.
+
+## The look-ahead check
+
+`ebt.lookahead.check(strategy_factory, bars)` runs the strategy on the real data and on
+data whose bars after a cut date are replaced by made-up prices, at several cut dates. A
+decision made before the cut must not change. It tests the whole path, so it also catches
+leaks the `History` class cannot prevent, such as a strategy that was handed a full price
+table when it was built.
+
+| Strategy | Sharpe in the backtest | Check |
+|---|---|---|
+| Moving average crossover | 0.68 | pass |
+| Pairs z-score | -0.13 | pass |
+| Momentum | 0.83 | pass |
+| Cheat: reads tomorrow's close | 10.27 | fail |
+| Cheat: z-score using the full-sample mean | 0.86 | fail |
+
+The last row is the reason the check exists. A Sharpe of 10 is obviously wrong. A Sharpe
+of 0.86 looks like a decent strategy, and it is built on a number from the future.
+
+## It agrees with the vectorised backtests
+
+The 50/200 crossover on the Nifty in this engine gives 5.1% a year, Sharpe 0.45, maximum
+drawdown 42.2% and 12 round trips from December 2008, the figures published in
+ma-crossover-backtest. A test asserts this. Across three window pairs and two execution
+rules the engine and an array formula agree to within 0.001% a year in return:
+
+| Windows | Trade at | Return / yr, engine | Vectorised | Sharpe, engine | Vectorised |
+|---|---|---|---|---|---|
+| 50/200 | same close | 4.734% | 4.734% | 0.434 | 0.434 |
+| 50/200 | next close | 4.993% | 4.993% | 0.452 | 0.452 |
+| 20/100 | same close | 6.649% | 6.650% | 0.580 | 0.580 |
+| 5/20 | next close | 1.225% | 1.224% | 0.159 | 0.159 |
+
+## What realistic execution costs
+
+Crossover 50/200 on the Nifty, December 2008 to October 2026:
+
+| Assumptions | Return / yr | Sharpe | Max drawdown |
+|---|---|---|---|
+| Decide and trade at the same close, no costs | 5.2% | 0.46 | 41.9% |
+| Same close, 10 bp commission | 5.1% | 0.45 | 42.2% |
+| Next open, 10 bp commission, 5 bp slippage | 5.0% | 0.44 | 42.8% |
+| The same, whole units, capital of 1 lakh | 4.9% | 0.44 | 41.5% |
+| Buy and hold | 12.6% | 0.75 | 38.4% |
+
+For a strategy that trades 12 times in 18 years, execution assumptions cost 0.3% a year.
+For the pairs strategy, with 87 round trips, they turn -0.3% a year into -1.4%. The more
+a strategy trades, the more the assumptions decide the result.
+
+![assumptions](results/assumptions.png)
+
+## Tests
+
+35 tests:
+
+- fills by hand for each execution rule, each cost, limit orders, short selling, missing bars
+- cash and equity identities hold on every day of a multi-stock run
+- buy and hold in the engine is exactly the asset
+- the crossover matches the vectorised formula on six configurations
+- the look-ahead check passes the three shipped strategies under all three execution
+  rules and fails three planted cheats
+
+## Run it
+
+```
+uv venv && uv pip install -e ".[dev]"
+.venv/bin/python -m ebt             # writes results/
+.venv/bin/python -m pytest
+.venv/bin/python examples/fetch_data.py   # refresh data/bars.csv (needs the "data" extra)
+```
+
+## Limits
+
+- Daily bars. The loop is plain Python (about 280,000 bars a second), fine for daily
+  data and too slow for ticks.
+- No margin model: cash can go negative and nothing stops it. No partial fills, no
+  volume limits, no market impact beyond the fixed slippage.
+- Limit orders use the bar's range, which cannot say whether the price was touched
+  before or after another event inside the bar.
+- Corporate actions are handled only through adjusted prices.
+- The look-ahead check is a test at a set of cut dates. It shows a leak exists when it
+  finds one; passing at ten dates is strong evidence, not a proof for every date.
+- `data/bars.csv` (1.3 MB of Yahoo Finance prices) is committed so that results and tests
+  reproduce.
