@@ -111,11 +111,14 @@ a strategy trades, the more the assumptions decide the result.
 ## Run it
 
 ```
-uv venv && uv pip install -e ".[dev]"
+uv venv && uv pip install -e ".[dev,data]"
+.venv/bin/python examples/fetch_data.py   # downloads data/bars.csv, 2007 to Oct 2026
 .venv/bin/python -m ebt             # writes results/
 .venv/bin/python -m pytest
-.venv/bin/python examples/fetch_data.py   # refresh data/bars.csv (needs the "data" extra)
 ```
+
+The prices come from Yahoo Finance, which is for personal use, so they aren't in the repo.
+Without them the engine tests still run and the tests on real prices are skipped.
 
 ## Limits
 
@@ -128,5 +131,5 @@ uv venv && uv pip install -e ".[dev]"
 - Corporate actions are handled only through adjusted prices.
 - The look-ahead check is a test at a set of cut dates. It shows a leak exists when it
   finds one; passing at ten dates is strong evidence, not a proof for every date.
-- `data/bars.csv` (1.3 MB of Yahoo Finance prices) is committed so that results and tests
-  reproduce.
+- Yahoo revises adjusted prices after dividends and splits, so a later download can move
+  the numbers in `results/` slightly.
