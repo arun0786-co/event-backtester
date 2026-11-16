@@ -5,6 +5,8 @@
 Adjusted open, high, low and close from Yahoo Finance. One row per date and symbol.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import yfinance as yf
 
@@ -18,5 +20,6 @@ for ticker, name in SYMBOLS.items():
     d.insert(0, "symbol", name)
     frames.append(d)
 out = pd.concat(frames).rename_axis("date").reset_index().sort_values(["date", "symbol"])
+Path("data").mkdir(exist_ok=True)
 out.to_csv("data/bars.csv", index=False, float_format="%.4f")
 print(out.groupby("symbol").date.agg(["min", "max", "count"]))
