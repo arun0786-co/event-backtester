@@ -10,10 +10,10 @@ Results: [results/report.md](results/report.md)
 
 My two earlier backtests ([ma-crossover-backtest](https://github.com/arun0786-co/ma-crossover-backtest),
 [pairs-trading](https://github.com/arun0786-co/pairs-trading)) are vectorised: the whole
-history is one array and the strategy is a formula over it. That is fast and easy to get
-wrong. Nothing stops a formula from using tomorrow's price, fills are assumed, not
-simulated, and each new strategy re-implements costs. This engine fixes those three things
-once, for any strategy.
+history is one array and the strategy is a formula over it. That's fast, and easy to get
+wrong. Nothing stops a formula from using tomorrow's price, fills are assumed instead of
+simulated, and each new strategy re-implements costs. This engine handles all of that once,
+for any strategy.
 
 ## What it does
 
@@ -33,18 +33,18 @@ bars = Bars.from_csv("data/bars.csv", symbols=["NIFTY"])
 result = Engine(bars, Cross(), fill="next_open", costs=Costs(commission_bps=10, slippage_bps=5)).run()
 ```
 
-- **A strategy only gets `History`.** It returns copies of the bars up to the current
-  one. There is no method that reaches a later date.
-- **Execution is a setting.** `fill="close"` trades at the price used for the decision
-  (what vectorised backtests assume), `"next_open"` (default) and `"next_close"` trade on
-  the following bar.
-- **Orders.** Market and limit orders, in shares or as a target weight of equity. Limit
-  orders fill only if the next bar's range reaches the limit, and a gap through the limit
-  fills at the better open.
-- **Costs.** Commission in basis points with a minimum per fill, slippage, interest on
-  cash, a borrow fee on shorts. Whole shares by default.
-- **Output.** Equity, cash and positions for every day, every fill, every order as
-  placed, round trips matched first in first out.
+A strategy only gets a `History`, which hands out copies of the bars up to the current one.
+There's no method that reaches a later date.
+
+Execution is a setting. `fill="close"` trades at the price used for the decision (what
+vectorised backtests assume), while `"next_open"` (the default) and `"next_close"` trade on
+the following bar. There are market and limit orders, in shares or as a target weight of
+equity. A limit order only fills if the next bar's range reaches the limit, and a gap through
+the limit fills at the better open. Costs are commission in basis points with a minimum per
+fill, slippage, interest on cash and a borrow fee on shorts, with whole shares by default.
+
+The output has equity, cash and positions for every day, every fill, every order as placed,
+and round trips matched first in first out.
 
 ## The look-ahead check
 
@@ -129,7 +129,8 @@ Without them the engine tests still run and the tests on real prices are skipped
 - Limit orders use the bar's range, which cannot say whether the price was touched
   before or after another event inside the bar.
 - Corporate actions are handled only through adjusted prices.
-- The look-ahead check is a test at a set of cut dates. It shows a leak exists when it
-  finds one; passing at ten dates is strong evidence, not a proof for every date.
+- The look-ahead check is a test at a set of cut dates. When it finds a leak, the leak is
+  real. Passing at ten dates is strong evidence, but it doesn't prove there's no leak at
+  some other date.
 - Yahoo revises adjusted prices after dividends and splits, so a later download can move
   the numbers in `results/` slightly.
