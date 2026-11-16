@@ -3,14 +3,14 @@ import pandas as pd
 import pytest
 
 from ebt import lookahead
-from ebt.data import Bars
+from conftest import load_bars
 from ebt.engine import Costs, Order, Strategy
 from ebt.strategies import Momentum, MovingAverageCross, PairsZScore
 
 
 @pytest.fixture(scope="module")
 def bars():
-    return Bars.from_csv("data/bars.csv", symbols=["NIFTY", "TCS", "INFY", "RELIANCE"], start="2015-01-01", end="2019-12-31")
+    return load_bars(symbols=["NIFTY", "TCS", "INFY", "RELIANCE"], start="2015-01-01", end="2019-12-31")
 
 
 COSTS = Costs(commission_bps=10, slippage_bps=5)

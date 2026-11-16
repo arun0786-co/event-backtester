@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ebt.data import Bars
+from conftest import load_bars
 from ebt.engine import Costs, Engine
 from ebt.metrics import summary
 from ebt.strategies import BuyAndHold, MovingAverageCross
@@ -12,7 +12,7 @@ from ebt.strategies import BuyAndHold, MovingAverageCross
 
 @pytest.fixture(scope="module")
 def nifty():
-    return Bars.from_csv("data/bars.csv", symbols=["NIFTY"])
+    return load_bars(symbols=["NIFTY"])
 
 
 def vectorised_crossover(close: pd.Series, fast, slow, cost, lag):
@@ -63,7 +63,7 @@ def test_buy_and_hold_is_the_asset(nifty):
 
 
 def test_accounting_identity_holds_every_day():
-    b = Bars.from_csv("data/bars.csv", symbols=["TCS", "INFY", "RELIANCE", "HDFCBANK"], start="2018-01-01", end="2021-12-31")
+    b = load_bars(symbols=["TCS", "INFY", "RELIANCE", "HDFCBANK"], start="2018-01-01", end="2021-12-31")
     from ebt.strategies import Momentum
     r = Engine(b, Momentum(60, 21, 2), costs=Costs(commission_bps=10, slippage_bps=5)).run()
     close = pd.DataFrame({s: b.f["close"][:, i] for s, i in b.col.items()}, index=b.dates)
